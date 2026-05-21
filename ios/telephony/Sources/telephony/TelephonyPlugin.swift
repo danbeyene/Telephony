@@ -1,14 +1,19 @@
 import Flutter
 import UIKit
 
-public class SwiftTelephonyPlugin: NSObject, FlutterPlugin {
+public class TelephonyPlugin: NSObject, FlutterPlugin {
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "telephony", binaryMessenger: registrar.messenger())
-    let instance = SwiftTelephonyPlugin()
+    let instance = TelephonyPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    result("iOS " + UIDevice.current.systemVersion)
+    switch call.method {
+    case "getPlatformVersion":
+      result("iOS " + UIDevice.current.systemVersion)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
   }
 }
