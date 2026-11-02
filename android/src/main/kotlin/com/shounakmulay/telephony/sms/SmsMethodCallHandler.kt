@@ -370,7 +370,7 @@ class SmsMethodCallHandler(
     permissionsController.isRequestingPermission = false
 
     val deniedPermissions = mutableListOf<String>()
-    if (requestCode != this.requestCode && !this::action.isInitialized) {
+    if (requestCode != this.requestCode) {
       return false
     }
 

@@ -1,3 +1,6 @@
+## 0.2.10
+* Fix onRequestPermissionsResult hijacking unrelated permission request codes and crashing with `Reply already submitted`.
+
 ## 0.2.4
 * Remove unnecessary log
 * Upgrade build gradle to `7.1.3`
