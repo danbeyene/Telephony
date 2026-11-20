@@ -27,6 +27,7 @@ class SmsFilter implements Filter<SmsFilterStatement, SmsColumn> {
       SmsFilterStatement._(column._columnName);
 
   /// Joins two filter statements by the AND operator.
+  @override
   SmsFilterStatement and(SmsColumn column) {
     return _addCombineOperator(column, " AND");
   }
@@ -89,11 +90,11 @@ class ConversationFilter
 }
 
 abstract class FilterStatement<T extends Filter, K> {
-  String _column;
+  final String _column;
   String _previousFilter = "";
-  List<String> _previousFilterArgs = [];
+  final List<String> _previousFilterArgs;
 
-  FilterStatement._(this._column);
+  FilterStatement._(this._column) : _previousFilterArgs = [];
 
   FilterStatement._withPreviousFilter(
       String previousFilter, String column, List<String> previousFilterArgs)
@@ -168,7 +169,7 @@ class SmsFilterStatement
   @override
   SmsFilter _createFilter(String value, String operator) {
     return SmsFilter._("$_previousFilter $_column $operator ?",
-        _previousFilterArgs..add(value));
+        List<String>.from(_previousFilterArgs, growable: true)..add(value));
   }
 }
 
@@ -183,7 +184,7 @@ class ConversationFilterStatement
   @override
   ConversationFilter _createFilter(String value, String operator) {
     return ConversationFilter._("$_previousFilter $_column $operator ?",
-        _previousFilterArgs..add(value));
+        List<String>.from(_previousFilterArgs, growable: true)..add(value));
   }
 }
 

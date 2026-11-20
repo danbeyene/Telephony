@@ -1,67 +1,103 @@
-import "package:telephony/telephony.dart";
-import "package:flutter/services.dart";
-import "package:flutter_test/flutter_test.dart";
-import "package:platform/platform.dart";
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:platform/platform.dart';
+import 'package:telephony/telephony.dart';
 
 import 'mocks/messages.dart';
 
-main() {
+void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late MethodChannel methodChannel;
   late Telephony telephony;
   final List<MethodCall> log = <MethodCall>[];
-  SmsSendStatusListener listener;
+  late SmsSendStatusListener listener;
 
   setUp(() {
-    methodChannel = MethodChannel("testChannel");
+    methodChannel = const MethodChannel("testChannel");
     telephony = Telephony.private(
         methodChannel, FakePlatform(operatingSystem: "android"));
-    // methodChannel.setMockMethodCallHandler((call) {
-    //   log.add(call);
-    //   return telephony.handler(call);
-    // });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(methodChannel, (call) async {
+      log.add(call);
+      return telephony.handler(call);
+    });
   });
 
   tearDown(() {
-    // methodChannel.setMockMethodCallHandler(null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(methodChannel, null);
     log.clear();
   });
 
   group("should listen to", () {
     test("sms sent status", () async {
+      SendStatus? receivedStatus;
       listener = (status) {
-        expect(status, SendStatus.SENT);
+        receivedStatus = status;
       };
 
       final args = {
         "address": "0000000000",
         "message_body": "Test message",
-        "listen_status": true
+        "listen_status": true,
+        "sub_id": -1,
       };
 
-      telephony.sendSms(
+      await telephony.sendSms(
           to: "0000000000", message: "Test message", statusListener: listener);
 
       expect(log, [isMethodCall(SEND_SMS, arguments: args)]);
 
       // called by native side
-      methodChannel.invokeMethod(SMS_SENT);
+      await methodChannel.invokeMethod(SMS_SENT);
 
       expect(log.length, 2);
       expect(log.last, isMethodCall(SMS_SENT, arguments: null));
+      expect(receivedStatus, SendStatus.SENT);
+    });
+
+    test("sms delivered status", () async {
+      SendStatus? receivedStatus;
+      listener = (status) {
+        receivedStatus = status;
+      };
+
+      final args = {
+        "address": "0000000000",
+        "message_body": "Test message",
+        "listen_status": true,
+        "sub_id": -1,
+      };
+
+      await telephony.sendSms(
+          to: "0000000000", message: "Test message", statusListener: listener);
+
+      expect(log, [isMethodCall(SEND_SMS, arguments: args)]);
+
+      await methodChannel.invokeMethod(SMS_DELIVERED);
+
+      expect(log.length, 2);
+      expect(log.last, isMethodCall(SMS_DELIVERED, arguments: null));
+      expect(receivedStatus, SendStatus.DELIVERED);
     });
 
     test("incoming sms", () async {
+      SmsMessage? receivedMessage;
       telephony.listenIncomingSms(
           onNewMessage: (message) {
-            expect(message.body, mockIncomingMessage["message_body"]);
-            expect(message.address, mockIncomingMessage["originating_address"]);
-            expect(message.status, SmsStatus.STATUS_COMPLETE);
+            receivedMessage = message;
           },
           listenInBackground: false);
 
-      methodChannel.invokeMethod(ON_MESSAGE, {"message": mockIncomingMessage});
+      await methodChannel
+          .invokeMethod(ON_MESSAGE, {"message": mockIncomingMessage});
+
+      expect(receivedMessage, isNotNull);
+      expect(receivedMessage!.body, mockIncomingMessage["message_body"]);
+      expect(
+          receivedMessage!.address, mockIncomingMessage["originating_address"]);
+      expect(receivedMessage!.status, SmsStatus.STATUS_COMPLETE);
     });
   });
 }

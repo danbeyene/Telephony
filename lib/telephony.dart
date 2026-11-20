@@ -9,8 +9,8 @@ part 'constants.dart';
 
 part 'filter.dart';
 
-typedef MessageHandler(SmsMessage message);
-typedef SmsSendStatusListener(SendStatus status);
+typedef MessageHandler = FutureOr<void> Function(SmsMessage message);
+typedef SmsSendStatusListener = void Function(SendStatus status);
 
 @pragma('vm:entry-point')
 void _flutterSmsSetupBackgroundChannel(
@@ -28,8 +28,8 @@ void _flutterSmsSetupBackgroundChannel(
         await handlerFunction(SmsMessage.fromMap(
             call.arguments['message'], INCOMING_SMS_COLUMNS));
       } catch (e) {
-        print('Unable to handle incoming background message.');
-        print(e);
+        debugPrint('Unable to handle incoming background message.');
+        debugPrint(e.toString());
       }
       return Future<void>.value();
     }
@@ -53,9 +53,9 @@ class Telephony {
   final MethodChannel _foregroundChannel;
   final Platform _platform;
 
-  late MessageHandler _onNewMessage;
-  late MessageHandler _onBackgroundMessages;
-  late SmsSendStatusListener _statusListener;
+  MessageHandler? _onNewMessage;
+  MessageHandler? _onBackgroundMessages;
+  SmsSendStatusListener? _statusListener;
 
   ///
   /// Gets a singleton instance of the [Telephony] class.
@@ -81,7 +81,7 @@ class Telephony {
 
   static final Telephony _instance = Telephony._newInstance(
       const MethodChannel(_FOREGROUND_CHANNEL), const LocalPlatform());
-  static final Telephony _backgroundInstance = Telephony._newInstance(
+  static final Telephony _backgroundInstance = Telephony.private(
       const MethodChannel(_FOREGROUND_CHANNEL), const LocalPlatform());
 
   ///
@@ -117,7 +117,7 @@ class Telephony {
       final CallbackHandle backgroundSetupHandle =
           PluginUtilities.getCallbackHandle(_flutterSmsSetupBackgroundChannel)!;
       final CallbackHandle? backgroundMessageHandle =
-          PluginUtilities.getCallbackHandle(_onBackgroundMessages);
+          PluginUtilities.getCallbackHandle(_onBackgroundMessages!);
 
       if (backgroundMessageHandle == null) {
         throw ArgumentError(
@@ -145,11 +145,12 @@ class Telephony {
     switch (call.method) {
       case ON_MESSAGE:
         final message = call.arguments["message"];
-        return _onNewMessage(SmsMessage.fromMap(message, INCOMING_SMS_COLUMNS));
+        return _onNewMessage
+            ?.call(SmsMessage.fromMap(message, INCOMING_SMS_COLUMNS));
       case SMS_SENT:
-        return _statusListener(SendStatus.SENT);
+        return _statusListener?.call(SendStatus.SENT);
       case SMS_DELIVERED:
-        return _statusListener(SendStatus.DELIVERED);
+        return _statusListener?.call(SendStatus.DELIVERED);
     }
   }
 
@@ -362,7 +363,9 @@ class Telephony {
   Future<DataState> get cellularDataState async {
     final int? dataState =
         await _foregroundChannel.invokeMethod<int>(GET_CELLULAR_DATA_STATE);
-    if (dataState == null || dataState == -1) {
+    if (dataState == null ||
+        dataState < 0 ||
+        dataState >= DataState.values.length) {
       return DataState.UNKNOWN;
     } else {
       return DataState.values[dataState];
@@ -378,7 +381,7 @@ class Telephony {
   Future<CallState> get callState async {
     final int? state =
         await _foregroundChannel.invokeMethod<int>(GET_CALL_STATE);
-    if (state != null) {
+    if (state != null && state >= 0 && state < CallState.values.length) {
       return CallState.values[state];
     } else {
       return CallState.UNKNOWN;
@@ -394,7 +397,9 @@ class Telephony {
   Future<DataActivity> get dataActivity async {
     final int? activity =
         await _foregroundChannel.invokeMethod<int>(GET_DATA_ACTIVITY);
-    if (activity != null) {
+    if (activity != null &&
+        activity >= 0 &&
+        activity < DataActivity.values.length) {
       return DataActivity.values[activity];
     } else {
       return DataActivity.UNKNOWN;
@@ -429,7 +434,7 @@ class Telephony {
   Future<NetworkType> get dataNetworkType async {
     final int? type =
         await _foregroundChannel.invokeMethod<int>(GET_DATA_NETWORK_TYPE);
-    if (type != null) {
+    if (type != null && type >= 0 && type < NetworkType.values.length) {
       return NetworkType.values[type];
     } else {
       return NetworkType.UNKNOWN;
@@ -442,7 +447,7 @@ class Telephony {
   Future<PhoneType> get phoneType async {
     final int? type =
         await _foregroundChannel.invokeMethod<int>(GET_PHONE_TYPE);
-    if (type != null) {
+    if (type != null && type >= 0 && type < PhoneType.values.length) {
       return PhoneType.values[type];
     } else {
       return PhoneType.UNKNOWN;
@@ -472,7 +477,7 @@ class Telephony {
   Future<SimState> get simState async {
     final int? state =
         await _foregroundChannel.invokeMethod<int>(GET_SIM_STATE);
-    if (state != null) {
+    if (state != null && state >= 0 && state < SimState.values.length) {
       return SimState.values[state];
     } else {
       return SimState.UNKNOWN;
@@ -498,7 +503,9 @@ class Telephony {
     final List<dynamic>? strengths =
         await _foregroundChannel.invokeMethod(GET_SIGNAL_STRENGTH);
     return (strengths ?? [])
-        .map((s) => SignalStrength.values[s])
+        .map((s) => (s is int && s >= 0 && s < SignalStrength.values.length)
+            ? SignalStrength.values[s]
+            : SignalStrength.NONE_OR_UNKNOWN)
         .toList(growable: false);
   }
 
@@ -514,7 +521,7 @@ class Telephony {
   Future<ServiceState> get serviceState async {
     final int? state =
         await _foregroundChannel.invokeMethod<int>(GET_SERVICE_STATE);
-    if (state != null) {
+    if (state != null && state >= 0 && state < ServiceState.values.length) {
       return ServiceState.values[state];
     } else {
       return ServiceState.UNKNOWN;
@@ -583,66 +590,74 @@ class SmsMessage {
   SmsMessage.fromMap(Map rawMessage, List<SmsColumn> columns) {
     final message = Map.castFrom<dynamic, dynamic, String, dynamic>(rawMessage);
     for (var column in columns) {
-      // debugPrint('Column is ${column._columnName}');
       final value = message[column._columnName];
+      final String? strValue = value?.toString();
       switch (column._columnName) {
         case _SmsProjections.ID:
-          this.id = int.tryParse(value);
+          id = strValue != null ? int.tryParse(strValue) : null;
           break;
         case _SmsProjections.ORIGINATING_ADDRESS:
         case _SmsProjections.ADDRESS:
-          this.address = value;
+          address = strValue;
           break;
         case _SmsProjections.MESSAGE_BODY:
         case _SmsProjections.BODY:
-          this.body = value;
+          body = strValue;
           break;
         case _SmsProjections.DATE:
         case _SmsProjections.TIMESTAMP:
-          this.date = int.tryParse(value);
+          date = strValue != null ? int.tryParse(strValue) : null;
           break;
         case _SmsProjections.DATE_SENT:
-          this.dateSent = int.tryParse(value);
+          dateSent = strValue != null ? int.tryParse(strValue) : null;
           break;
         case _SmsProjections.READ:
-          this.read = int.tryParse(value) == 0 ? false : true;
+          read = strValue == null
+              ? null
+              : (int.tryParse(strValue) == 0 ? false : true);
           break;
         case _SmsProjections.SEEN:
-          this.seen = int.tryParse(value) == 0 ? false : true;
+          seen = strValue == null
+              ? null
+              : (int.tryParse(strValue) == 0 ? false : true);
           break;
         case _SmsProjections.STATUS:
-          switch (int.tryParse(value)) {
+          switch (strValue != null ? int.tryParse(strValue) : null) {
             case 0:
-              this.status = SmsStatus.STATUS_COMPLETE;
+              status = SmsStatus.STATUS_COMPLETE;
               break;
             case 32:
-              this.status = SmsStatus.STATUS_PENDING;
+              status = SmsStatus.STATUS_PENDING;
               break;
             case 64:
-              this.status = SmsStatus.STATUS_FAILED;
+              status = SmsStatus.STATUS_FAILED;
               break;
             case -1:
             default:
-              this.status = SmsStatus.STATUS_NONE;
+              status = SmsStatus.STATUS_NONE;
               break;
           }
           break;
         case _SmsProjections.SUBJECT:
-          this.subject = value;
+          subject = strValue;
           break;
         case _SmsProjections.SUBSCRIPTION_ID:
-          this.subscriptionId = int.tryParse(value);
+          subscriptionId = strValue != null ? int.tryParse(strValue) : null;
           break;
         case _SmsProjections.THREAD_ID:
-          this.threadId = int.tryParse(value);
+          threadId = strValue != null ? int.tryParse(strValue) : null;
           break;
         case _SmsProjections.TYPE:
-          var smsTypeIndex = int.tryParse(value);
-          this.type =
-              smsTypeIndex != null ? SmsType.values[smsTypeIndex] : null;
+          final smsTypeIndex =
+              strValue != null ? int.tryParse(strValue) : null;
+          type = (smsTypeIndex != null &&
+                  smsTypeIndex >= 0 &&
+                  smsTypeIndex < SmsType.values.length)
+              ? SmsType.values[smsTypeIndex]
+              : null;
           break;
         case _SmsProjections.SERVICE_CENTER_ADDRESS:
-          this.serviceCenterAddress = value;
+          serviceCenterAddress = strValue;
           break;
       }
     }
@@ -651,19 +666,41 @@ class SmsMessage {
   /// ## Do not call this method. This method is visible only for testing.
   @visibleForTesting
   bool equals(SmsMessage other) {
-    return this.id == other.id &&
-        this.address == other.address &&
-        this.body == other.body &&
-        this.date == other.date &&
-        this.dateSent == other.dateSent &&
-        this.read == other.read &&
-        this.seen == other.seen &&
-        this.subject == other.subject &&
-        this.subscriptionId == other.subscriptionId &&
-        this.threadId == other.threadId &&
-        this.type == other.type &&
-        this.status == other.status;
+    return id == other.id &&
+        address == other.address &&
+        body == other.body &&
+        date == other.date &&
+        dateSent == other.dateSent &&
+        read == other.read &&
+        seen == other.seen &&
+        subject == other.subject &&
+        subscriptionId == other.subscriptionId &&
+        threadId == other.threadId &&
+        type == other.type &&
+        status == other.status &&
+        serviceCenterAddress == other.serviceCenterAddress;
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is SmsMessage && equals(other));
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        address,
+        body,
+        date,
+        dateSent,
+        read,
+        seen,
+        subject,
+        subscriptionId,
+        threadId,
+        type,
+        status,
+        serviceCenterAddress,
+      );
 }
 
 ///
@@ -680,16 +717,16 @@ class SmsConversation {
     final conversation =
         Map.castFrom<dynamic, dynamic, String, dynamic>(rawConversation);
     for (var column in DEFAULT_CONVERSATION_COLUMNS) {
-      final String? value = conversation[column._columnName];
+      final String? value = conversation[column._columnName]?.toString();
       switch (column._columnName) {
         case _ConversationProjections.SNIPPET:
-          this.snippet = value;
+          snippet = value;
           break;
         case _ConversationProjections.THREAD_ID:
-          this.threadId = int.tryParse(value!);
+          threadId = value != null ? int.tryParse(value) : null;
           break;
         case _ConversationProjections.MSG_COUNT:
-          this.messageCount = int.tryParse(value!);
+          messageCount = value != null ? int.tryParse(value) : null;
           break;
       }
     }
@@ -698,8 +735,15 @@ class SmsConversation {
   /// ## Do not call this method. This method is visible only for testing.
   @visibleForTesting
   bool equals(SmsConversation other) {
-    return this.threadId == other.threadId &&
-        this.snippet == other.snippet &&
-        this.messageCount == other.messageCount;
+    return threadId == other.threadId &&
+        snippet == other.snippet &&
+        messageCount == other.messageCount;
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is SmsConversation && equals(other));
+
+  @override
+  int get hashCode => Object.hash(threadId, snippet, messageCount);
 }

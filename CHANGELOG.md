@@ -1,3 +1,10 @@
+## 0.2.11
+* Fix `Telephony.backgroundInstance` overwriting `Telephony.instance` foreground method call handler.
+* Guard `Telephony.handler` callbacks (`_onNewMessage`, `_statusListener`) against uninitialized `LateInitializationError`.
+* Add safe null handling and bounds checking in `SmsMessage.fromMap`, `SmsConversation.fromMap`, and telephony enum getters.
+* Include `serviceCenterAddress` in `SmsMessage.equals` and implement `operator ==` and `hashCode` on `SmsMessage` and `SmsConversation`.
+* Prevent `FilterStatement` argument list mutation on reuse and expand automated test suite.
+
 ## 0.2.10
 * Fix onRequestPermissionsResult hijacking unrelated permission request codes and crashing with `Reply already submitted`.
 

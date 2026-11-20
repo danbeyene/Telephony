@@ -1,21 +1,21 @@
 import 'dart:collection';
 
-import "package:flutter/services.dart";
-import "package:flutter_test/flutter_test.dart";
-import 'package:mockito/annotations.dart';
-import "package:mockito/mockito.dart";
-import "package:platform/platform.dart";
-import "package:telephony/telephony.dart";
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
+import 'package:platform/platform.dart';
+import 'package:telephony/telephony.dart';
 
 import 'mocks/messages.dart';
 import 'telephony_test.mocks.dart';
 
 @GenerateMocks([MethodChannel])
-main() {
+void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  MockMethodChannel methodChannel = MockMethodChannel();
+  late MockMethodChannel methodChannel;
   late Telephony telephony;
 
   setUp(() {
@@ -31,7 +31,7 @@ main() {
   group('telephony', () {
     group("should request", () {
       test("sms permissions", () async {
-        when(methodChannel.invokeMethod(REQUEST_SMS_PERMISSION))
+        when(methodChannel.invokeMethod<bool>(REQUEST_SMS_PERMISSION))
             .thenAnswer((_) => Future<bool>.value(true));
         final permissionGranted = await telephony.requestSmsPermissions;
         verify(methodChannel.invokeMethod<bool>(REQUEST_SMS_PERMISSION))
@@ -40,7 +40,7 @@ main() {
       });
 
       test("phone permissions", () async {
-        when(methodChannel.invokeMethod(REQUEST_PHONE_PERMISSION))
+        when(methodChannel.invokeMethod<bool>(REQUEST_PHONE_PERMISSION))
             .thenAnswer((_) => Future<bool>.value(true));
         final permissionGranted = await telephony.requestPhonePermissions;
         verify(methodChannel.invokeMethod<bool>(REQUEST_PHONE_PERMISSION))
@@ -49,7 +49,7 @@ main() {
       });
 
       test("phone and sms permissions", () async {
-        when(methodChannel.invokeMethod(REQUEST_PHONE_AND_SMS_PERMISSION))
+        when(methodChannel.invokeMethod<bool>(REQUEST_PHONE_AND_SMS_PERMISSION))
             .thenAnswer((_) => Future<bool>.value(true));
         final permissionGranted = await telephony.requestPhoneAndSmsPermissions;
         verify(methodChannel
@@ -61,7 +61,7 @@ main() {
 
     group("should get", () {
       test("service state", () async {
-        when(methodChannel.invokeMethod(GET_SERVICE_STATE))
+        when(methodChannel.invokeMethod<int>(GET_SERVICE_STATE))
             .thenAnswer((_) => Future<int>.value(1));
         final state = await telephony.serviceState;
         verify(methodChannel.invokeMethod<int>(GET_SERVICE_STATE)).called(1);
@@ -70,7 +70,7 @@ main() {
 
       test("signal strengths", () async {
         when(methodChannel.invokeMethod(GET_SIGNAL_STRENGTH))
-            .thenAnswer((_) => Future<List>.value([0, 1]));
+            .thenAnswer((_) => Future<List<int>>.value([0, 1]));
         final strengths = await telephony.signalStrengths;
         verify(methodChannel.invokeMethod(GET_SIGNAL_STRENGTH)).called(1);
         expect(
@@ -81,125 +81,153 @@ main() {
         when(methodChannel.invokeMethod<bool>(IS_NETWORK_ROAMING))
             .thenAnswer((_) => Future<bool>.value(false));
         final result = await telephony.isNetworkRoaming;
-        verify(methodChannel.invokeMethod(IS_NETWORK_ROAMING)).called(1);
+        verify(methodChannel.invokeMethod<bool>(IS_NETWORK_ROAMING)).called(1);
         expect(result, false);
       });
 
       test("sim state", () async {
-        when(methodChannel.invokeMethod(GET_SIM_STATE))
+        when(methodChannel.invokeMethod<int>(GET_SIM_STATE))
             .thenAnswer((_) => Future<int>.value(5));
         final state = await telephony.simState;
-        verify(methodChannel.invokeMethod(GET_SIM_STATE)).called(1);
+        verify(methodChannel.invokeMethod<int>(GET_SIM_STATE)).called(1);
         expect(state, SimState.READY);
       });
 
       test("sim operator name", () async {
-        when(methodChannel.invokeMethod(GET_SIM_OPERATOR_NAME))
+        when(methodChannel.invokeMethod<String>(GET_SIM_OPERATOR_NAME))
             .thenAnswer((_) => Future<String>.value("operatorName"));
         final name = await telephony.simOperatorName;
-        verify(methodChannel.invokeMethod(GET_SIM_OPERATOR_NAME)).called(1);
+        verify(methodChannel.invokeMethod<String>(GET_SIM_OPERATOR_NAME))
+            .called(1);
         expect(name, "operatorName");
       });
 
       test("sim operator", () async {
-        when(methodChannel.invokeMethod(GET_SIM_OPERATOR))
+        when(methodChannel.invokeMethod<String>(GET_SIM_OPERATOR))
             .thenAnswer((_) => Future<String>.value("operator"));
         final name = await telephony.simOperator;
-        verify(methodChannel.invokeMethod(GET_SIM_OPERATOR)).called(1);
+        verify(methodChannel.invokeMethod<String>(GET_SIM_OPERATOR)).called(1);
         expect(name, "operator");
       });
 
       test("phone type", () async {
-        when(methodChannel.invokeMethod(GET_PHONE_TYPE))
+        when(methodChannel.invokeMethod<int>(GET_PHONE_TYPE))
             .thenAnswer((_) => Future<int>.value(2));
         final type = await telephony.phoneType;
-        verify(methodChannel.invokeMethod(GET_PHONE_TYPE)).called(1);
+        verify(methodChannel.invokeMethod<int>(GET_PHONE_TYPE)).called(1);
         expect(type, PhoneType.CDMA);
       });
 
       test("data network type", () async {
-        when(methodChannel.invokeMethod(GET_DATA_NETWORK_TYPE))
+        when(methodChannel.invokeMethod<int>(GET_DATA_NETWORK_TYPE))
             .thenAnswer((_) => Future<int>.value(0));
         final type = await telephony.dataNetworkType;
-        verify(methodChannel.invokeMethod(GET_DATA_NETWORK_TYPE)).called(1);
+        verify(methodChannel.invokeMethod<int>(GET_DATA_NETWORK_TYPE))
+            .called(1);
         expect(type, NetworkType.UNKNOWN);
       });
 
       test("network operator name", () async {
-        when(methodChannel.invokeMethod(GET_NETWORK_OPERATOR_NAME))
+        when(methodChannel.invokeMethod<String>(GET_NETWORK_OPERATOR_NAME))
             .thenAnswer((_) => Future<String>.value("operator name"));
         final name = await telephony.networkOperatorName;
-        verify(methodChannel.invokeMethod(GET_NETWORK_OPERATOR_NAME)).called(1);
+        verify(methodChannel.invokeMethod<String>(GET_NETWORK_OPERATOR_NAME))
+            .called(1);
         expect(name, "operator name");
       });
 
       test("network operator", () async {
-        when(methodChannel.invokeMethod(GET_NETWORK_OPERATOR))
+        when(methodChannel.invokeMethod<String>(GET_NETWORK_OPERATOR))
             .thenAnswer((_) => Future<String>.value("operator"));
         final operator = await telephony.networkOperator;
-        verify(methodChannel.invokeMethod(GET_NETWORK_OPERATOR)).called(1);
+        verify(methodChannel.invokeMethod<String>(GET_NETWORK_OPERATOR))
+            .called(1);
         expect(operator, "operator");
       });
 
       test("data activity", () async {
-        when(methodChannel.invokeMethod(GET_DATA_ACTIVITY))
+        when(methodChannel.invokeMethod<int>(GET_DATA_ACTIVITY))
             .thenAnswer((_) => Future<int>.value(1));
         final activity = await telephony.dataActivity;
-        verify(methodChannel.invokeMethod(GET_DATA_ACTIVITY)).called(1);
+        verify(methodChannel.invokeMethod<int>(GET_DATA_ACTIVITY)).called(1);
         expect(activity, DataActivity.IN);
       });
 
       test("call state", () async {
-        when(methodChannel.invokeMethod(GET_CALL_STATE))
+        when(methodChannel.invokeMethod<int>(GET_CALL_STATE))
             .thenAnswer((_) => Future<int>.value(2));
         final state = await telephony.callState;
-        verify(methodChannel.invokeMethod(GET_CALL_STATE)).called(1);
+        verify(methodChannel.invokeMethod<int>(GET_CALL_STATE)).called(1);
         expect(state, CallState.OFFHOOK);
       });
 
       test("cellular data state", () async {
-        when(methodChannel.invokeMethod(GET_CELLULAR_DATA_STATE))
+        when(methodChannel.invokeMethod<int>(GET_CELLULAR_DATA_STATE))
             .thenAnswer((_) => Future<int>.value(0));
         final state = await telephony.cellularDataState;
-        verify(methodChannel.invokeMethod(GET_CELLULAR_DATA_STATE)).called(1);
+        verify(methodChannel.invokeMethod<int>(GET_CELLULAR_DATA_STATE))
+            .called(1);
         expect(state, DataState.DISCONNECTED);
       });
 
       test("is sms capable", () async {
-        when(methodChannel.invokeMethod(IS_SMS_CAPABLE))
+        when(methodChannel.invokeMethod<bool>(IS_SMS_CAPABLE))
             .thenAnswer((_) => Future<bool>.value(true));
         final result = await telephony.isSmsCapable;
-        verify(methodChannel.invokeMethod(IS_SMS_CAPABLE)).called(1);
+        verify(methodChannel.invokeMethod<bool>(IS_SMS_CAPABLE)).called(1);
         expect(result, true);
       });
     });
 
     group("should send", () {
       test("sms", () async {
-        final String address = "0000000000";
-        final String body = "Test message";
+        const String address = "0000000000";
+        const String body = "Test message";
         when(methodChannel.invokeMethod(SEND_SMS, {
           "address": address,
           "message_body": body,
-          "listen_status": false
+          "listen_status": false,
+          "sub_id": -1,
         })).thenAnswer((realInvocation) => Future<void>.value());
-        telephony.sendSms(to: address, message: body);
+        await telephony.sendSms(to: address, message: body);
         verify(methodChannel.invokeMethod(SEND_SMS, {
           "address": address,
           "message_body": body,
-          "listen_status": false
+          "listen_status": false,
+          "sub_id": -1,
         })).called(1);
+      });
+
+      test("sms with custom subscriptionId and statusListener", () async {
+        const String address = "9876543210";
+        const String body = "Custom SIM message";
+        final args = {
+          "address": address,
+          "message_body": body,
+          "listen_status": true,
+          "sub_id": 2,
+        };
+        when(methodChannel.invokeMethod(SEND_SMS, args))
+            .thenAnswer((_) => Future<void>.value());
+        await telephony.sendSms(
+          to: address,
+          message: body,
+          subscriptionId: 2,
+          statusListener: (_) {},
+        );
+        verify(methodChannel.invokeMethod(SEND_SMS, args)).called(1);
       });
 
       test("multipart message", () async {
         final args = {
           "address": "123456",
           "message_body": "some long message",
-          "listen_status": false
+          "listen_status": false,
+          "sub_id": -1,
         };
         when(methodChannel.invokeMethod(SEND_MULTIPART_SMS, args))
             .thenAnswer((realInvocation) => Future<void>.value());
-        telephony.sendSms(
+        await telephony.sendSms(
             to: "123456", message: "some long message", isMultipart: true);
 
         verifyNever(methodChannel.invokeMethod(SEND_SMS, args));
@@ -208,12 +236,12 @@ main() {
       });
 
       test("sms by default app", () async {
-        final String address = "123456";
-        final String body = "message";
+        const String address = "123456";
+        const String body = "message";
         when(methodChannel.invokeMethod(
                 SEND_SMS_INTENT, {"address": address, "message_body": body}))
             .thenAnswer((realInvocation) => Future<void>.value());
-        telephony.sendSmsByDefaultApp(to: address, message: body);
+        await telephony.sendSmsByDefaultApp(to: address, message: body);
 
         verify(methodChannel.invokeMethod(
                 SEND_SMS_INTENT, {"address": address, "message_body": body}))
@@ -253,7 +281,8 @@ main() {
 
         final inbox = await telephony.getInboxSms();
 
-        verify(methodChannel.invokeMethod(GET_ALL_INBOX_SMS, args)).called(1);
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_INBOX_SMS, args))
+            .called(1);
 
         expect(
             inbox[0].equals(
@@ -286,7 +315,7 @@ main() {
 
         final inbox = await telephony.getInboxSms(
             columns: columns, filter: filter, sortOrder: sortOrder);
-        verify(await methodChannel.invokeMethod(GET_ALL_INBOX_SMS, args))
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_INBOX_SMS, args))
             .called(1);
         expect(inbox[0].equals(SmsMessage.fromMap(mockMessages[0], columns)),
             isTrue);
@@ -305,7 +334,8 @@ main() {
 
         final sent = await telephony.getSentSms();
 
-        verify(methodChannel.invokeMethod(GET_ALL_SENT_SMS, args)).called(1);
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_SENT_SMS, args))
+            .called(1);
 
         expect(
             sent[0].equals(
@@ -338,7 +368,7 @@ main() {
 
         final sent = await telephony.getSentSms(
             columns: columns, filter: filter, sortOrder: sortOrder);
-        verify(await methodChannel.invokeMethod(GET_ALL_SENT_SMS, args))
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_SENT_SMS, args))
             .called(1);
         expect(sent[0].equals(SmsMessage.fromMap(mockMessages[0], columns)),
             isTrue);
@@ -357,7 +387,8 @@ main() {
 
         final drafts = await telephony.getDraftSms();
 
-        verify(methodChannel.invokeMethod(GET_ALL_DRAFT_SMS, args)).called(1);
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_DRAFT_SMS, args))
+            .called(1);
 
         expect(
             drafts[0].equals(
@@ -390,7 +421,7 @@ main() {
 
         final drafts = await telephony.getDraftSms(
             columns: columns, filter: filter, sortOrder: sortOrder);
-        verify(await methodChannel.invokeMethod(GET_ALL_DRAFT_SMS, args))
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_DRAFT_SMS, args))
             .called(1);
         expect(drafts[0].equals(SmsMessage.fromMap(mockMessages[0], columns)),
             isTrue);
@@ -409,7 +440,7 @@ main() {
 
         final conversations = await telephony.getConversations();
 
-        verify(methodChannel.invokeMethod(GET_ALL_CONVERSATIONS, args))
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_CONVERSATIONS, args))
             .called(1);
         expect(
             conversations[0]
@@ -445,7 +476,7 @@ main() {
         final conversations = await telephony.getConversations(
             filter: filter, sortOrder: sortOrder);
 
-        verify(await methodChannel.invokeMethod(GET_ALL_CONVERSATIONS, args))
+        verify(methodChannel.invokeMethod<List?>(GET_ALL_CONVERSATIONS, args))
             .called(1);
         expect(
             conversations[0]
@@ -475,7 +506,7 @@ main() {
             equals(
                 " address > ?  AND _id >= ?  OR date BETWEEN ?  OR NOT type LIKE ?"));
         expect(
-            ListEquality()
+            const ListEquality()
                 .equals(statement.selectionArgs, ["1", "2", "3 AND 4", "5"]),
             isTrue);
       });
@@ -492,7 +523,9 @@ main() {
 
         expect(statement.selection,
             " thread_id <= ?  OR msg_count != ?  AND NOT snippet != ?");
-        expect(ListEquality().equals(statement.selectionArgs, ["1", "6", "7"]),
+        expect(
+            const ListEquality()
+                .equals(statement.selectionArgs, ["1", "6", "7"]),
             isTrue);
       });
     });
@@ -501,7 +534,7 @@ main() {
       test("via default phone app", () async {
         final args = {"phoneNumber": "123456789"};
         when(methodChannel.invokeMethod(OPEN_DIALER, args))
-            .thenAnswer((realInvocation) async {});
+            .thenAnswer((realInvocation) async => null);
 
         await telephony.openDialer("123456789");
 
@@ -511,7 +544,7 @@ main() {
       test('directly', () async {
         final args = {"phoneNumber": "123456789"};
         when(methodChannel.invokeMethod(DIAL_PHONE_NUMBER, args))
-            .thenAnswer((realInvocation) async {});
+            .thenAnswer((realInvocation) async => null);
 
         await telephony.dialPhoneNumber("123456789");
 
