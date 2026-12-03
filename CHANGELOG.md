@@ -1,3 +1,6 @@
+## 0.2.12
+* Remove `ACCESS_COARSE_LOCATION` from the plugin's `AndroidManifest.xml` so host apps that do not call `serviceState` do not inherit a location permission declaration.
+
 ## 0.2.11
 * Fix `Telephony.backgroundInstance` overwriting `Telephony.instance` foreground method call handler.
 * Guard `Telephony.handler` callbacks (`_onNewMessage`, `_statusListener`) against uninitialized `LateInitializationError`.
